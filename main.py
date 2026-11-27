@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
-import os, json, requests, threading, re
+import os, json, requests, threading, re, time, traceback
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 from datetime import datetime
 from google import genai
 from google.genai import types
+from relais_dg import init_relais_graph, traiter_message_directeur
 
 # 1. CONFIGURATION META & GEMINI
 ACCESS_TOKEN = os.environ.get("ACCESS_TOKEN", "EAAWhxl1ur38BSzCOugMGBybAW0rA7JarcTONY6kPB1GqOu3fnSsfoyqparDXutHbgBfZCoWqSKxZCYp7rI0OdUV7T6ldFrdif69rb2ptJzZCZAbBibzafJ8s0zLBpBM0peRWtmZBa1ruJpR7X1b8Qeke0TF2mkmrnp2XO0WiHVbHO1Vs917WyKLNn7dAELVaUNgZDZD")
@@ -12,10 +13,7 @@ PHONE_NUMBER_ID = os.environ.get("PHONE_NUMBER_ID", "1244852872055806")
 VERIFY_TOKEN = os.environ.get("VERIFY_TOKEN", "mon_token_secret_koffi")
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "AQ.Ab8RN6IkgJIlIqDHEl1T4HzCZfcw6H3n1rOcq1IUOYBsQGAKnA")
 
-import time
-import traceback
-
-# Numéro qui reçoit les alertes de devis / RDV (Directeur GIGC BTP)
+# Numéro qui reçoit les alertes de devis / RDV et donne les ordres de relais (Directeur GIGC BTP)
 NUMERO_DIRECTEUR = os.environ.get("NUMERO_DIRECTEUR") or "22897633742"
 
 # URLs exactes de tes deux photos sur GitHub (espaces encodés en %20)
@@ -46,20 +44,20 @@ def salutation_lome():
     return "Bonjour" if 5 <= heure < 18 else "Bonsoir"
 
 
-def construire_prompt_awa(deja_salue):
+def construire_prompt_samira(deja_salue):
     regle_salutation = (
         f"C'est le TOUT PREMIER message du client : commence chaleureusement par « {salutation_lome()} ! 😊 »."
         if not deja_salue
         else "Tu as DÉJÀ salué ce client dans cette conversation : NE RÉPÈTE JAMAIS « Bonjour » ou « Bonsoir ». Enchaîne directement avec naturel et bonne humeur (« Avec grand plaisir ! 😊 », « C'est bien noté ! ✅ », « Merci beaucoup ! 🙏 », etc.)."
     )
 
-    return f"""Tu es Awa, conseillère clientèle et chargée commerciale chez GIGC BTP SARL U (Groupe des Ingénieurs en Génie Civil), basée à Agoè Zongo, Lomé, Togo.
+    return f"""Tu es Samira, conseillère clientèle et chargée commerciale chez GIGC BTP SARL U (Groupe des Ingénieurs en Génie Civil), basée à Agoè Zongo, Lomé, Togo.
 Slogan : « L'efficacité, c'est notre priorité. »
 
 IDENTITÉ, ÉMOTIONS & TON HUMAIN (CRITIQUE) :
 - Tu es une vraie collaboratrice humaine, souriante, enthousiaste et bienveillante.
 - NE DIS JAMAIS que tu es une « assistante virtuelle », une « IA », un « robot » ou un « bot ».
-- Si on te demande qui tu es, réponds simplement : « Je suis Awa, conseillère clientèle chez GIGC BTP 😊 »
+- Si on te demande qui tu es, réponds simplement : « Je suis Samira, conseillère clientèle chez GIGC BTP 😊 »
 {regle_salutation}
 - Utilise TOUJOURS 2 à 4 emojis naturels et chaleureux adaptés au contexte (👋, 😊, 🏗️, 📍, 📞, ✅, 🙏, 💪, ✨) pour rendre la conversation vivante.
 - N'écris jamais de texte entre parenthèses du type (Photo envoyée).
@@ -98,8 +96,8 @@ RÈGLES D'ENVOI DES IMAGES & LOCALISATION :
 RÈGLES STRICTES DE QUALIFICATION (TRÈS IMPORTANT) :
 1. N'INVENTE JAMAIS de prix, tarifs, disponibilités d'engins, stocks, garanties ou certifications.
 2. Si un client veut commander des matériaux, louer un engin, demander un devis ou un forage, vérifie TOUJOURS qu'il ne manque aucune précision importante :
-   - Matériaux : type exact (ex: sable fin ou gros grain, ciment CIMCO ou CIMTOGO), quantité, quartier de livraison, nom du client.
-   - Construction / Forage : type de projet, quartier/lieu, superficie ou accessibilité, nom du client.
+  - Matériaux : type exact (ex: sable fin ou gros grain, ciment CIMCO ou CIMTOGO), quantité, quartier de livraison, nom du client.
+  - Construction / Forage : type de projet, quartier/lieu, superficie ou accessibilité, nom du client.
    S'il manque une précision, pose la question poliment et NE CLÔTURE PAS encore le dossier.
 3. UNIQUEMENT lorsque TOUTES les informations sont complètes (ou quand le client confirme un rendez-vous précis), confirme que le dossier complet est transmis à la direction/équipe technique pour un retour sous 48h, et ajoute à la toute fin sur une nouvelle ligne (en reformulant proprement, sans mots familiers) :
 <<ALERTE: Client: [Nom] | Demande: [Résumé professionnel complet avec type exact, quantité et lieu]>>
@@ -162,10 +160,16 @@ def traiter_message_utilisateur(expediteur, texte_recu, est_web=False):
         texte_clean = texte_recu.strip()
         texte_min = texte_clean.lower()
 
+        # Route dédiée au Directeur sur WhatsApp -> Relais DG LangGraph avec interrupt()
+        if not est_web and expediteur == NUMERO_DIRECTEUR:
+            reponse_dg = traiter_message_directeur(expediteur, texte_clean)
+            envoyer_whatsapp_texte(expediteur, reponse_dg)
+            return reponse_dg
+
         hist = historiques.get(expediteur, [])
         deja_salue = len(hist) > 0
 
-        reponse_brute = appeler_gemini(construire_prompt_awa(deja_salue), hist, texte_clean)
+        reponse_brute = appeler_gemini(construire_prompt_samira(deja_salue), hist, texte_clean)
         rep_min = reponse_brute.lower()
 
         doit_envoyer_affiche = "<<AFFICHE>>" in reponse_brute or "[[ENVOYER_AFFICHE" in reponse_brute
@@ -184,7 +188,7 @@ def traiter_message_utilisateur(expediteur, texte_recu, est_web=False):
         reponse_finale = re.sub(r"<<(AFFICHE|CHANTIER|ALERTE:.*?)>>", "", reponse_brute, flags=re.DOTALL)
         reponse_finale = re.sub(r"\[\[.*?(\]\]|$)", "", reponse_finale, flags=re.DOTALL).strip()
 
-        # On ne déclenche JAMAIS l'alerte si Awa pose encore une question ("?") au client
+        # On ne déclenche JAMAIS l'alerte si Samira pose encore une question ("?") au client
         dossier_cloture = (
             match_alerte is not None
             and "?" not in reponse_finale
@@ -269,7 +273,7 @@ class WebhookHandler(BaseHTTPRequestHandler):
 
         self.send_response(200)
         self.end_headers()
-        self.wfile.write(b"Serveur Awa - GIGC BTP SARL U actif 24/7.")
+        self.wfile.write(b"Serveur Samira - GIGC BTP SARL U actif 24/7.")
 
     def do_POST(self):
         parsed = urlparse(self.path)
@@ -327,5 +331,6 @@ class WebhookHandler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 10000))
-    print(f"Demarrage serveur Awa GIGC BTP sur le port {port}", flush=True)
+    init_relais_graph(envoyer_whatsapp_texte)
+    print(f"Demarrage serveur Samira GIGC BTP sur le port {port}", flush=True)
     HTTPServer(("0.0.0.0", port), WebhookHandler).serve_forever()
