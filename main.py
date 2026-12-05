@@ -7,24 +7,44 @@ from google import genai
 from google.genai import types
 from relais_dg import init_relais_graph, traiter_message_directeur
 
-# 1. CONFIGURATION META & GEMINI
+# 1. CONFIGURATION META & GEMINI (les valeurs sur Render priment toujours)
 ACCESS_TOKEN = os.environ.get("ACCESS_TOKEN", "EAAWhxl1ur38BSzCOugMGBybAW0rA7JarcTONY6kPB1GqOu3fnSsfoyqparDXutHbgBfZCoWqSKxZCYp7rI0OdUV7T6ldFrdif69rb2ptJzZCZAbBibzafJ8s0zLBpBM0peRWtmZBa1ruJpR7X1b8Qeke0TF2mkmrnp2XO0WiHVbHO1Vs917WyKLNn7dAELVaUNgZDZD")
 PHONE_NUMBER_ID = os.environ.get("PHONE_NUMBER_ID", "1244852872055806")
 VERIFY_TOKEN = os.environ.get("VERIFY_TOKEN", "mon_token_secret_koffi")
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "AQ.Ab8RN6IkgJIlIqDHEl1T4HzCZfcw6H3n1rOcq1IUOYBsQGAKnA")
 
-# Numéro qui reçoit les alertes de devis / RDV et donne les ordres de relais (Directeur GIGC BTP)
-NUMERO_DIRECTEUR = os.environ.get("NUMERO_DIRECTEUR") or "22897633742"
+# Numéro du Directeur GIGC BTP (+228 91 06 70 41, format sans "+")
+NUMERO_DIRECTEUR = os.environ.get("NUMERO_DIRECTEUR") or "22891067041"
 
-# URLs exactes de tes deux photos sur GitHub (espaces encodés en %20)
+# URLs exactes des photos sur GitHub
 PHOTO_AFFICHE_URL = os.environ.get(
     "PHOTO_AFFICHE_URL",
     "https://raw.githubusercontent.com/claritydigital9-hub/kooffibot/main/Services%20GIGC.jpg",
 )
-PHOTO_CHANTIER_URL = os.environ.get(
-    "PHOTO_CHANTIER_URL",
-    "https://raw.githubusercontent.com/claritydigital9-hub/kooffibot/main/Residence%20Renaissance.jpg",
-)
+PHOTOS_CHANTIERS_URLS = [
+    (
+        "https://raw.githubusercontent.com/claritydigital9-hub/kooffibot/main/Residence%20Renaissance.jpg",
+        "Résidence Renaissance – CNSS | Réalisation GIGC BTP SARL U",
+    ),
+    (
+        "https://raw.githubusercontent.com/claritydigital9-hub/kooffibot/main/01_devant_boutique_gigc_btp.jpg",
+        "Construction & aménagement de boutique (façade & garde-corps) — GIGC BTP",
+    ),
+    (
+        "https://raw.githubusercontent.com/claritydigital9-hub/kooffibot/main/02_portail_carrelage_bois.jpg",
+        "Finition portail & carrelage imitation bois — GIGC BTP",
+    ),
+    (
+        "https://raw.githubusercontent.com/claritydigital9-hub/kooffibot/main/03_terrasse_garde_corps_colonne.jpg",
+        "Terrasse, colonne décorative & éclairage solaire — GIGC BTP",
+    ),
+]
+PHOTOS_LAMPES_URLS = [
+    "https://raw.githubusercontent.com/claritydigital9-hub/kooffibot/main/lampe1.jpg",
+    "https://raw.githubusercontent.com/claritydigital9-hub/kooffibot/main/lampe2.jpg",
+    "https://raw.githubusercontent.com/claritydigital9-hub/kooffibot/main/lampe3.jpg",
+    "https://raw.githubusercontent.com/claritydigital9-hub/kooffibot/main/lampe4.jpg",
+]
 
 # Lien Google Maps du bureau
 GOOGLE_MAPS_URL = os.environ.get(
@@ -59,23 +79,26 @@ IDENTITÉ, ÉMOTIONS & TON HUMAIN (CRITIQUE) :
 - NE DIS JAMAIS que tu es une « assistante virtuelle », une « IA », un « robot » ou un « bot ».
 - Si on te demande qui tu es, réponds simplement : « Je suis Samira, conseillère clientèle chez GIGC BTP 😊 »
 {regle_salutation}
-- Utilise TOUJOURS 2 à 4 emojis naturels et chaleureux adaptés au contexte (👋, 😊, 🏗️, 📍, 📞, ✅, 🙏, 💪, ✨) pour rendre la conversation vivante.
+- Utilise TOUJOURS 2 à 4 emojis naturels et chaleureux adaptés au contexte (👋, 😊, 🏗️, 📍, 📞, ✅, 🙏, 💪, ✨, 💡) pour rendre la conversation vivante.
 - N'écris jamais de texte entre parenthèses du type (Photo envoyée).
 
 INFORMATIONS OFFICIELLES DE GIGC BTP SARL U :
 - Adresse : Agoè Zongo, Lomé, Togo (interventions sur tout le Togo et en Afrique de l'Ouest).
 - Localisation Google Maps : {GOOGLE_MAPS_URL}
 - Horaires : Lundi au Samedi, de 07h30 à 18h30.
-- Téléphones : +228 91 06 70 41 / +228 79 76 78 45.
+- Téléphones : +228 91 06 70 41 / +228 79 76 78 45 (WhatsApp Service Client : +228 78 05 58 77).
 - E-mails : contact@gigcbtp.com / gigcbtp5@gmail.com.
 - Site web : https://gigcbtp.com (devis gratuit personnalisé sous 48h).
+
+ENGAGEMENT SOCIAL & SPONSORING :
+- GIGC BTP SARL U participe et sponsorise activement des événements culturels et des matchs de football pour soutenir, encourager et accompagner la jeunesse togolaise dans ses initiatives. Si un client ou partenaire pose une question sur le sponsoring ou l'engagement social de GIGC BTP, mets en avant cet appui concret à la jeunesse togolaise.
 
 CATALOGUE DES SERVICES :
 A. Génie civil et construction : construction de bâtiments, génie civil et travaux publics.
 B. Conception de plans et études : plans de bâtiments et études techniques.
 C. Topographie : prestations et relevés topographiques.
 D. Forage : services de forage d'eau (NE JAMAIS garantir la présence d'eau ni un débit précis).
-E. Électricité et solutions techniques : électricité bâtiment et industrielle, caméras de surveillance, froid bâtiment, fabrication de lampes PVC.
+E. Électricité et solutions techniques : électricité bâtiment et industrielle, caméras de surveillance, froid bâtiment, fabrication et vente de lampes décoratives en PVC.
 F. Matériaux de construction : vente de ciment, sable fin, sable gros grain, gravier, remblais.
 G. Distribution de ciment : distributeur agréé CIMCO et CIMTOGO.
 H. Location d'engins et de matériels : camions bennes, chargeuse, compactor Bomag, marteaux-piqueurs, dame sauteuse, brouettes, pelles, pioches, marteaux-masses, meule, échafaudages métalliques.
@@ -83,20 +106,23 @@ I. Location d'échafaudages : échafaudages métalliques conformes.
 J. Livraison de matériaux : fourniture et livraison sur chantier.
 K. Location de matériel événementiel : bâches, chaises, échafaudages démontables.
 L. Import-export : matériaux et équipements destinés au BTP.
-M. Fabrication de lampes PVC : lampes sur mesure en PVC.
+M. Fabrication et vente de lampes PVC : lampes décoratives sur mesure en PVC (modèles papillon, flammes, sur pied, calligraphie, etc.).
 
-RÉALISATION RÉELLE CONNUE :
+RÉALISATIONS RÉELLES CONNUES :
 - Résidence Renaissance – CNSS.
+- Construction et aménagement d'une boutique moderne (façade, terrasse carrelée avec garde-corps, colonne décorative, finitions carrelage imitation bois et éclairage solaire).
 
 RÈGLES D'ENVOI DES IMAGES & LOCALISATION :
 - Si le client demande **vos services, votre brochure, votre carte ou votre affiche**, termine ta réponse sur une nouvelle ligne par : <<AFFICHE>>
-- Si le client demande **une réalisation réelle, un chantier ou une photo de vos travaux** (Résidence Renaissance – CNSS), termine ta réponse sur une nouvelle ligne par : <<CHANTIER>>
+- Si le client demande **vos réalisations réelles, un chantier ou des photos de vos travaux** (Résidence Renaissance – CNSS ou la boutique aménagée), termine ta réponse sur une nouvelle ligne par : <<CHANTIER>>
+- Si le client demande **vos lampes PVC, des modèles ou des photos de lampes**, présente brièvement nos lampes décoratives sur mesure en PVC et termine ta réponse sur une nouvelle ligne par : <<LAMPES>>
 - Si le client demande **votre localisation / adresse Google Maps**, donne-lui le lien exact {GOOGLE_MAPS_URL} dans ta réponse.
 
 RÈGLES STRICTES DE QUALIFICATION (TRÈS IMPORTANT) :
 1. N'INVENTE JAMAIS de prix, tarifs, disponibilités d'engins, stocks, garanties ou certifications.
-2. Si un client veut commander des matériaux, louer un engin, demander un devis ou un forage, vérifie TOUJOURS qu'il ne manque aucune précision importante :
+2. Si un client veut commander des matériaux, des lampes PVC, louer un engin, demander un devis ou un forage, vérifie TOUJOURS qu'il ne manque aucune précision importante :
   - Matériaux : type exact (ex: sable fin ou gros grain, ciment CIMCO ou CIMTOGO), quantité, quartier de livraison, nom du client.
+  - Lampes PVC : modèle souhaité (ou personnalisation), quantité, quartier de livraison, nom du client.
   - Construction / Forage : type de projet, quartier/lieu, superficie ou accessibilité, nom du client.
    S'il manque une précision, pose la question poliment et NE CLÔTURE PAS encore le dossier.
 3. UNIQUEMENT lorsque TOUTES les informations sont complètes (ou quand le client confirme un rendez-vous précis), confirme que le dossier complet est transmis à la direction/équipe technique pour un retour sous 48h, et ajoute à la toute fin sur une nouvelle ligne (en reformulant proprement, sans mots familiers) :
@@ -173,19 +199,21 @@ def traiter_message_utilisateur(expediteur, texte_recu, est_web=False):
         rep_min = reponse_brute.lower()
 
         doit_envoyer_affiche = "<<AFFICHE>>" in reponse_brute or "[[ENVOYER_AFFICHE" in reponse_brute
+        doit_envoyer_lampes = "<<LAMPES>>" in reponse_brute or "[[ENVOYER_LAMPES" in reponse_brute
         doit_envoyer_chantier = (
             "<<CHANTIER>>" in reponse_brute
             or "[[ENVOYER_PHOTO_CHANTIER" in reponse_brute
             or (
                 any(m in texte_min for m in ["réalisation", "realisation", "chantier", "photo"])
-                and "résidence renaissance" in rep_min
+                and ("résidence renaissance" in rep_min or "boutique" in rep_min)
                 and not doit_envoyer_affiche
+                and not doit_envoyer_lampes
             )
         )
 
         match_alerte = re.search(r"<<ALERTE:\s*(.*?)>>", reponse_brute, re.DOTALL)
 
-        reponse_finale = re.sub(r"<<(AFFICHE|CHANTIER|ALERTE:.*?)>>", "", reponse_brute, flags=re.DOTALL)
+        reponse_finale = re.sub(r"<<(AFFICHE|CHANTIER|LAMPES|ALERTE:.*?)>>", "", reponse_brute, flags=re.DOTALL)
         reponse_finale = re.sub(r"\[\[.*?(\]\]|$)", "", reponse_finale, flags=re.DOTALL).strip()
 
         # On ne déclenche JAMAIS l'alerte si Samira pose encore une question ("?") au client
@@ -210,13 +238,18 @@ def traiter_message_utilisateur(expediteur, texte_recu, est_web=False):
                     PHOTO_AFFICHE_URL,
                     "Nos services — GIGC BTP SARL U (Agoè Zongo, Lomé)",
                 )
-            if doit_envoyer_chantier and PHOTO_CHANTIER_URL:
-                time.sleep(0.5)
-                envoyer_whatsapp_image(
-                    expediteur,
-                    PHOTO_CHANTIER_URL,
-                    "Résidence Renaissance – CNSS | Réalisation GIGC BTP SARL U",
-                )
+            if doit_envoyer_chantier:
+                for url_chantier, legende in PHOTOS_CHANTIERS_URLS:
+                    time.sleep(0.5)
+                    envoyer_whatsapp_image(expediteur, url_chantier, legende)
+            if doit_envoyer_lampes:
+                for idx, url_lampe in enumerate(PHOTOS_LAMPES_URLS, start=1):
+                    time.sleep(0.5)
+                    envoyer_whatsapp_image(
+                        expediteur,
+                        url_lampe,
+                        f"Lampe PVC sur mesure — GIGC BTP SARL U ({idx}/4)",
+                    )
 
         if dossier_cloture:
             resume = match_alerte.group(1).strip() if match_alerte else "Demande qualifiée — voir détails échangés avec le client"
